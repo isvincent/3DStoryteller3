@@ -38,8 +38,8 @@ export class CinemaScene {
     this.usingVideoTexture = false;
     this.screenBounceLight = null;
     this.colorSampleCanvas = document.createElement('canvas');
-    this.colorSampleCanvas.width = 16;
-    this.colorSampleCanvas.height = 9;
+    this.colorSampleCanvas.width = 9;
+    this.colorSampleCanvas.height = 16;
     this.colorSampleCtx = this.colorSampleCanvas.getContext('2d', { willReadFrequently: true });
     this.frameCounter = 0;
 
@@ -80,11 +80,11 @@ export class CinemaScene {
     this.pointerDownPos = { x: 0, y: 0 };
 
     this.presets = {
-      panorama: { pos: new THREE.Vector3(21, 17.5, 24.5), target: new THREE.Vector3(0.5, 2.2, 0) },
-      screen: { pos: new THREE.Vector3(-4.0, 3.8, 4.9), target: new THREE.Vector3(-4.0, 4.35, -9.8) },
+      panorama: { pos: new THREE.Vector3(21.5, 18.2, 25.5), target: new THREE.Vector3(0.5, 3.0, 0) },
+      screen: { pos: new THREE.Vector3(-4.0, 5.55, 6.35), target: new THREE.Vector3(-4.0, 5.45, -9.95) },
       lobby: { pos: new THREE.Vector3(16.5, 5.6, 8.8), target: new THREE.Vector3(9.8, 2.2, -2.5) },
       selCorner: { pos: new THREE.Vector3(16.2, 4.1, 9.6), target: new THREE.Vector3(9.6, 1.4, 6.0) },
-      booth: { pos: new THREE.Vector3(-4.0, 7.1, 11.4), target: new THREE.Vector3(-4.0, 3.9, -9.8) }
+      booth: { pos: new THREE.Vector3(-4.0, 7.3, 12.2), target: new THREE.Vector3(-4.0, 5.55, -9.95) }
     };
 
     this.init();
@@ -272,10 +272,10 @@ export class CinemaScene {
     stageStrip.position.set(-4.0, 0.86, -7.22);
     group.add(stageStrip);
 
-    // 5. 影廳背牆（銀幕後方建築牆體）與左側吸音木格柵牆（半剖透視設計，方便全景旋轉觀賞！）
+    // 5. 影廳背牆（配合 9:16 直式巨幕加高舞台背牆）與左側吸音木格柵牆
     const wallMat = new THREE.MeshStandardMaterial({ color: '#261E26', roughness: 0.82 });
-    const backScreenWall = new THREE.Mesh(new THREE.BoxGeometry(18.8, 9.2, 0.55), wallMat);
-    backScreenWall.position.set(-4.0, 4.6, -10.8);
+    const backScreenWall = new THREE.Mesh(new THREE.BoxGeometry(18.8, 11.8, 0.55), wallMat);
+    backScreenWall.position.set(-4.0, 5.9, -10.8);
     backScreenWall.castShadow = true;
     group.add(backScreenWall);
 
@@ -322,30 +322,45 @@ export class CinemaScene {
 
   buildScreenAndCurtains() {
     const screenGroup = new THREE.Group();
-    screenGroup.position.set(-4.0, 4.65, -9.95);
+    screenGroup.position.set(-4.0, 5.85, -9.95);
 
-    // 銀幕外框
+    // 兩側劇院深酒紅吸音裝飾背板（襯托中央 9:16 直式銀幕，典雅不單調）
+    const backdropWingMat = new THREE.MeshStandardMaterial({ color: '#331824', roughness: 0.88 });
+    [-5.1, 5.1].forEach((wx) => {
+      const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 9.8, 0.16), backdropWingMat);
+      sidePanel.position.set(wx, 0, -0.22);
+      screenGroup.add(sidePanel);
+    });
+
+    // 9:16 直式銀幕精緻金色與黑曜邊框 (銀幕本體 5.4m × 9.6m，嚴格 9:16 比例不變形！)
+    const outerGoldFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(5.86, 10.06, 0.24),
+      new THREE.MeshStandardMaterial({ color: '#D49B4B', metalness: 0.65, roughness: 0.32 })
+    );
+    outerGoldFrame.position.z = -0.2;
+    screenGroup.add(outerGoldFrame);
+
     const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(14.5, 8.35, 0.28),
+      new THREE.BoxGeometry(5.66, 9.86, 0.28),
       new THREE.MeshStandardMaterial({ color: '#141118', roughness: 0.5, metalness: 0.4 })
     );
-    frame.position.z = -0.18;
+    frame.position.z = -0.16;
     screenGroup.add(frame);
 
-    // 待機畫布材質
+    // 9:16 直式待機畫布材質 (1080 × 1920 原生直式解析度)
     this.idleCanvas = document.createElement('canvas');
-    this.idleCanvas.width = 1280;
-    this.idleCanvas.height = 720;
+    this.idleCanvas.width = 1080;
+    this.idleCanvas.height = 1920;
     this.idleTexture = new THREE.CanvasTexture(this.idleCanvas);
     this.idleTexture.colorSpace = THREE.SRGBColorSpace;
 
-    // 實作微弧形劇院大銀幕 (Curved 16:9 Cinema Screen)
-    const segX = 32;
-    const screenGeo = new THREE.PlaneGeometry(13.6, 7.65, segX, 1);
+    // 實作 9:16 直式劇院大銀幕 (寬 5.4 × 高 9.6，嚴格 9:16 = 0.5625，絕不拉寬變形)
+    const segX = 24;
+    const screenGeo = new THREE.PlaneGeometry(5.4, 9.6, segX, 1);
     const posAttr = screenGeo.attributes.position;
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i);
-      const curveZ = (x * x) * 0.014; // 兩側微微向觀眾席包覆
+      const curveZ = (x * x) * 0.012;
       posAttr.setZ(i, curveZ);
     }
     screenGeo.computeVertexNormals();
@@ -356,37 +371,37 @@ export class CinemaScene {
 
     this.registerInteractable(this.screenMesh, {
       type: 'screen',
-      title: '曲面巨型放映銀幕',
-      subtitle: '點擊播放 / 暫停當前說書影片'
+      title: '9:16 直式巨型放映銀幕',
+      subtitle: '原比例無變形呈現｜點擊播放 / 暫停當前說書影片'
     });
 
     // 頂部天鵝絨橫幔 (Valance)
     const valanceMat = new THREE.MeshStandardMaterial({ color: '#8F2436', roughness: 0.78 });
-    const valance = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.95, 0.65), valanceMat);
-    valance.position.set(0, 4.15, 0.35);
+    const valance = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.95, 0.65), valanceMat);
+    valance.position.set(0, 5.22, 0.35);
     screenGroup.add(valance);
 
     const goldRod = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.07, 15.6, 16),
+      new THREE.CylinderGeometry(0.07, 0.07, 15.0, 16),
       new THREE.MeshStandardMaterial({ color: '#E6B35A', metalness: 0.8, roughness: 0.25 })
     );
     goldRod.rotation.z = Math.PI / 2;
-    goldRod.position.set(0, 4.65, 0.45);
+    goldRod.position.set(0, 5.72, 0.45);
     screenGroup.add(goldRod);
 
-    // 左右電動百褶天鵝絨布幕 (可平滑拉開與闔上！)
+    // 左右電動百褶天鵝絨布幕 (配合 9:16 高度加長至 9.95m，拉開時優雅退至直式銀幕兩側)
     const curtainMat = new THREE.MeshStandardMaterial({ color: '#9E2A3B', roughness: 0.82 });
     const makeCurtainWing = (side) => {
       const wing = new THREE.Group();
-      const pleatCount = 9;
+      const pleatCount = 8;
       for (let i = 0; i < pleatCount; i++) {
-        const pleat = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 7.9, 14), curtainMat);
-        pleat.position.x = side * (i * 0.82 + 0.42);
+        const pleat = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.46, 9.95, 14), curtainMat);
+        pleat.position.x = side * (i * 0.78 + 0.38);
         pleat.scale.z = 0.55;
         pleat.castShadow = true;
         wing.add(pleat);
       }
-      wing.position.set(0, -0.1, 0.32);
+      wing.position.set(0, -0.05, 0.32);
       this.registerInteractable(wing, {
         type: 'curtain',
         title: '電動天鵝絨紅幕',
@@ -405,61 +420,101 @@ export class CinemaScene {
   updateScreenIdleCard(book) {
     if (!this.idleCanvas || !book) return;
     const ctx = this.idleCanvas.getContext('2d');
-    const w = this.idleCanvas.width;
-    const h = this.idleCanvas.height;
+    const w = this.idleCanvas.width;   // 1080
+    const h = this.idleCanvas.height;  // 1920
 
     const grad = ctx.createLinearGradient(0, 0, w, h);
     grad.addColorStop(0, '#181C2E');
-    grad.addColorStop(0.55, book.color || '#35495E');
-    grad.addColorStop(1, '#1A1420');
+    grad.addColorStop(0.52, book.color || '#35495E');
+    grad.addColorStop(1, '#16121E');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // 暖金膠捲邊框
-    ctx.strokeStyle = 'rgba(242, 184, 102, 0.55)';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(42, 38, w - 84, h - 76);
+    // 暖金膠捲直式海報外框
+    ctx.strokeStyle = 'rgba(242, 184, 102, 0.6)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(48, 56, w - 96, h - 112);
 
-    ctx.fillStyle = 'rgba(242, 184, 102, 0.92)';
-    ctx.font = '600 28px "Noto Sans TC", sans-serif';
+    ctx.strokeStyle = 'rgba(242, 184, 102, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(68, 76, w - 136, h - 152);
+
+    ctx.fillStyle = 'rgba(242, 184, 102, 0.95)';
+    ctx.font = '600 34px "Noto Sans TC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`暖光書影院 · 第 ${book.index} 放映場次｜${book.category}`, w / 2, 128);
+    ctx.fillText(`暖光書影院 · 第 ${book.index} 放映場次`, w / 2, 220);
 
+    ctx.fillStyle = 'rgba(255, 240, 215, 0.8)';
+    ctx.font = '500 28px "Noto Sans TC", sans-serif';
+    ctx.fillText(book.category, w / 2, 276);
+
+    // 中央藝術圓環徽飾
+    ctx.beginPath();
+    ctx.arc(w / 2, 540, 150, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = book.accent || '#F2B866';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = book.accent || '#F2B866';
+    ctx.font = '700 78px "Noto Serif TC", serif';
+    ctx.fillText(`0${book.index}`.slice(-2), w / 2, 568);
+
+    // 書名與作者
     ctx.fillStyle = '#FFF8EE';
-    ctx.font = '700 96px "Noto Serif TC", Georgia, serif';
-    ctx.fillText(`《${book.title}》`, w / 2, 268);
+    ctx.font = '700 104px "Noto Serif TC", Georgia, serif';
+    ctx.fillText(`《${book.title}》`, w / 2, 850);
 
     ctx.fillStyle = '#FFE0B2';
-    ctx.font = '500 36px "Noto Sans TC", sans-serif';
-    ctx.fillText(`作者：${book.author}`, w / 2, 338);
+    ctx.font = '500 42px "Noto Sans TC", sans-serif';
+    ctx.fillText(`作者：${book.author}`, w / 2, 940);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.font = '400 30px "Noto Sans TC", sans-serif';
-    ctx.fillText(book.tagline, w / 2, 420);
+    // 導讀標語自動斷行繪製
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = '400 34px "Noto Sans TC", sans-serif';
+    const tagline = book.tagline || '';
+    const mid = Math.ceil(tagline.length / 2);
+    if (tagline.length > 16) {
+      ctx.fillText(tagline.slice(0, mid), w / 2, 1080);
+      ctx.fillText(tagline.slice(mid), w / 2, 1134);
+    } else {
+      ctx.fillText(tagline, w / 2, 1105);
+    }
+
+    // 關鍵字膠囊
+    const kws = book.keywords || [];
+    ctx.font = '500 28px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#D9E4EC';
+    ctx.fillText(kws.map((k) => `#${k}`).join('   '), w / 2, 1245);
 
     // SEL 素養徽章
     const selInfo = window.SEL_COMPETENCIES?.[book.selPrimary];
     if (selInfo) {
-      ctx.fillStyle = 'rgba(20, 24, 36, 0.65)';
+      ctx.fillStyle = 'rgba(20, 24, 36, 0.72)';
       ctx.beginPath();
-      ctx.roundRect(w / 2 - 230, 468, 460, 58, 29);
+      ctx.roundRect(w / 2 - 360, 1340, 720, 84, 42);
       ctx.fill();
       ctx.strokeStyle = selInfo.color;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.stroke();
       ctx.fillStyle = selInfo.color;
-      ctx.font = '600 26px "Noto Sans TC", sans-serif';
-      ctx.fillText(`✦ SEL 核心連結：${selInfo.name} (${selInfo.en})`, w / 2, 506);
+      ctx.font = '600 32px "Noto Sans TC", sans-serif';
+      ctx.fillText(`✦ SEL 核心連結：${selInfo.name}`, w / 2, 1394);
     }
 
     // 播放提示按鈕視覺
     ctx.fillStyle = '#F2B866';
     ctx.beginPath();
-    ctx.roundRect(w / 2 - 190, 566, 380, 74, 37);
+    ctx.roundRect(w / 2 - 310, 1560, 620, 106, 53);
     ctx.fill();
     ctx.fillStyle = '#1B151E';
-    ctx.font = '700 30px "Noto Sans TC", sans-serif';
-    ctx.fillText('▶ 點擊銀幕或下方按鈕開始放映', w / 2, 614);
+    ctx.font = '700 36px "Noto Sans TC", sans-serif';
+    ctx.fillText('▶ 點擊銀幕或下方按鈕開始放映', w / 2, 1626);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = '400 26px "Noto Sans TC", sans-serif';
+    ctx.fillText('9:16 原生直式圖卡放映 · 支援 SRT 同步字幕', w / 2, 1755);
 
     this.idleTexture.needsUpdate = true;
     if (!this.usingVideoTexture && this.screenMat) {
@@ -609,14 +664,14 @@ export class CinemaScene {
     });
     booth.add(projectorGroup);
 
-    // 放映機投射聚光燈與立體光束 (Volumetric Light Beam)
+    // 放映機投射聚光燈與立體光束 (Volumetric Light Beam 對準 9:16 銀幕中心)
     this.projectorSpot = new THREE.SpotLight('#FFF2D6', 2.2, 26, Math.PI * 0.19, 0.55, 1.2);
     this.projectorSpot.position.set(-4.0, 5.4, 7.5);
-    this.projectorSpot.target.position.set(-4.0, 4.6, -9.9);
+    this.projectorSpot.target.position.set(-4.0, 5.85, -9.9);
     this.scene.add(this.projectorSpot);
     this.scene.add(this.projectorSpot.target);
 
-    const beamGeo = new THREE.ConeGeometry(4.2, 17.2, 24, 1, true);
+    const beamGeo = new THREE.ConeGeometry(3.4, 17.2, 24, 1, true);
     beamGeo.translate(0, -8.6, 0);
     beamGeo.rotateX(Math.PI / 2);
     const beamMat = new THREE.MeshBasicMaterial({
@@ -629,7 +684,7 @@ export class CinemaScene {
     });
     this.projectorBeam = new THREE.Mesh(beamGeo, beamMat);
     this.projectorBeam.position.set(-4.0, 5.4, 7.5);
-    this.projectorBeam.lookAt(-4.0, 4.65, -9.9);
+    this.projectorBeam.lookAt(-4.0, 5.85, -9.9);
     this.scene.add(this.projectorBeam);
 
     // 空氣中漂浮的暖金放映光塵粒子
@@ -1577,8 +1632,8 @@ export class CinemaScene {
   sampleVideoBounceColor() {
     if (!this.usingVideoTexture || this.video.paused || this.video.readyState < 2) return;
     try {
-      this.colorSampleCtx.drawImage(this.video, 0, 0, 16, 9);
-      const data = this.colorSampleCtx.getImageData(0, 0, 16, 9).data;
+      this.colorSampleCtx.drawImage(this.video, 0, 0, 9, 16);
+      const data = this.colorSampleCtx.getImageData(0, 0, 9, 16).data;
       let r = 0, g = 0, b = 0, count = 0;
       for (let i = 0; i < data.length; i += 16) {
         r += data[i];
@@ -1620,10 +1675,10 @@ export class CinemaScene {
     }
     this.controls.update();
 
-    // 2. 電動天鵝絨紅幕平滑開闔動畫
+    // 2. 電動天鵝絨紅幕平滑開闔動畫（拉開時退至 9:16 銀幕邊框外，呈現典雅劇院側幕）
     this.curtainOpenCurrent += (this.curtainOpenTarget - this.curtainOpenCurrent) * Math.min(1, dt * 3.8);
-    const scaleClosedToOpen = 1 - this.curtainOpenCurrent * 0.91;
-    const offsetSlide = this.curtainOpenCurrent * 7.05;
+    const scaleClosedToOpen = 1 - this.curtainOpenCurrent * 0.62;
+    const offsetSlide = this.curtainOpenCurrent * 3.35;
     if (this.curtainLeft && this.curtainRight) {
       this.curtainLeft.position.x = -offsetSlide;
       this.curtainLeft.scale.x = scaleClosedToOpen;

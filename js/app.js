@@ -427,12 +427,26 @@ class HeartlightCinemaApp {
   }
 
   startPipRenderLoop() {
+    const drawContain = (source, sw, sh) => {
+      const cw = this.pipCanvas.width;
+      const ch = this.pipCanvas.height;
+      this.pipCtx.fillStyle = '#0B0D14';
+      this.pipCtx.fillRect(0, 0, cw, ch);
+      if (!sw || !sh) return;
+      const scale = Math.min(cw / sw, ch / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      const dx = (cw - dw) / 2;
+      const dy = (ch - dh) / 2;
+      this.pipCtx.drawImage(source, dx, dy, dw, dh);
+    };
+
     const draw = () => {
       if (this.hdPipOpen && this.pipCtx) {
         if (!this.video.paused && this.video.readyState >= 2) {
-          this.pipCtx.drawImage(this.video, 0, 0, this.pipCanvas.width, this.pipCanvas.height);
+          drawContain(this.video, this.video.videoWidth || 1080, this.video.videoHeight || 1920);
         } else if (this.scene3D.idleCanvas) {
-          this.pipCtx.drawImage(this.scene3D.idleCanvas, 0, 0, this.pipCanvas.width, this.pipCanvas.height);
+          drawContain(this.scene3D.idleCanvas, this.scene3D.idleCanvas.width, this.scene3D.idleCanvas.height);
         }
       }
       requestAnimationFrame(draw);

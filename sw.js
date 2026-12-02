@@ -3,7 +3,7 @@
  * 支援離線快取 App Shell、10 本書逐字稿與 SRT 字幕、圖示與前端函式庫，
  * 並針對大型 MP4 影音串流保留原生 HTTP 206 Range 請求相容性。
  */
-const CACHE_NAME = 'heartlight-cinema-v1.0.2';
+const CACHE_NAME = 'heartlight-cinema-v1.0.3';
 
 const BOOKS = [
   '人間失格', '仙靈傳奇', '傾城之戀', '原子習慣', '挪威的森林',
