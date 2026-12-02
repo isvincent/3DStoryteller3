@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#131624" />
+  <meta name="description" content="暖光書影院：專為高中生與課堂教學設計的 3D 互動電影院，結合十本經典好書說書影片、SRT 同步字幕、十張投影片逐字稿與社會情緒學習 (SEL) 互動體驗。" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="暖光書影院" />
+
+  <title>暖光書影院｜十本書說書 3D 互動電影院 × 高中 SEL 社會情緒學習</title>
+
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js"></script>
+</head>
+<body class="drawer-open">
+  <!-- Three.js 3D 擬真電影院容器 -->
+  <div id="canvas-container" aria-label="3D 暖光書影院互動場景"></div>
+
+  <!-- 實際播放 10 本書 MP4 之隱藏視訊元素（透過 VideoTexture 投影至 3D 曲面大銀幕） -->
+  <video id="cinema-video" playsinline preload="metadata"></video>
+
+  <!-- 頂部導覽與視角控制列 -->
+  <header class="top-bar">
+    <div class="brand-group">
+      <div class="brand-emblem" aria-hidden="true">🎬</div>
+      <div class="brand-titles">
+        <h1 class="brand-title">暖光書影院</h1>
+        <p class="brand-subtitle">十書 SEL 3D 劇場</p>
+      </div>
+    </div>
+
+    <!-- 鏡頭預設與「回到全景」按鈕 -->
+    <nav class="camera-bar" aria-label="3D 鏡頭視角切換">
+      <button type="button" class="cam-btn panorama-primary" data-cam="panorama">🌐 回到全景</button>
+      <button type="button" class="cam-btn" data-cam="screen">🪑 銀幕觀影座</button>
+      <button type="button" class="cam-btn" data-cam="lobby">🍿 星空販賣部</button>
+      <button type="button" class="cam-btn" data-cam="selCorner">📮 解憂心靈角</button>
+      <button type="button" class="cam-btn" data-cam="booth">🎞️ 放映室視角</button>
+    </nav>
+
+    <!-- 右上角 SEL 與教學工具 -->
+    <div class="utility-group">
+      <button type="button" class="pill-btn" id="btn-mood-checkin" title="今日心情票根打卡與推薦書單">
+        <span>🎟️</span><span class="hide-sm">心情打卡</span>
+      </button>
+      <button type="button" class="pill-btn" id="btn-worry-mailbox" title="解憂牛奶箱心靈回信卡">
+        <span>📮</span><span class="hide-sm">解憂郵筒</span>
+      </button>
+      <button type="button" class="pill-btn" id="btn-teacher-mode" title="課堂小組討論提問卡與計時器">
+        <span>👩‍🏫</span><span class="hide-sm">教學引導</span>
+      </button>
+      <button type="button" class="pill-btn" id="btn-lounge-audio" title="切換黑膠留聲機 Tone.js 暖調劇院音樂">
+        <span>🎵</span><span class="hide-sm">留聲機</span>
+      </button>
+      <button type="button" class="pill-btn" id="btn-pwa-install" hidden title="安裝為桌面或手機離線 App">
+        <span>📲</span><span class="hide-sm">安裝 App</span>
+      </button>
+      <button type="button" class="pill-btn" id="btn-help" title="操作與互動說明">
+        <span>？</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 3D 懸浮名稱提示 -->
+  <div id="hover-tooltip" class="hover-tooltip" hidden>
+    <div id="hover-title" class="hover-tooltip-title"></div>
+    <div id="hover-sub" class="hover-tooltip-sub"></div>
+  </div>
+
+  <!-- 高畫質子母放大視窗 (方便手機或後排學生看清投影片細節) -->
+  <section id="hd-pip-panel" class="hd-pip-panel" hidden aria-label="高畫質同步放大畫面">
+    <canvas id="hd-pip-canvas" width="960" height="540"></canvas>
+    <div class="hd-pip-bar">
+      <span class="hd-pip-tag">🔍 投影片清晰同步視窗</span>
+      <button type="button" class="icon-close" id="btn-close-pip" aria-label="關閉放大視窗">✕</button>
+    </div>
+  </section>
+
+  <!-- 3D 人物點擊互動對話視窗 -->
+  <aside id="character-dialog" class="character-dialog" hidden aria-live="polite">
+    <div class="char-header">
+      <div class="char-badge">
+        <span id="char-dot" class="char-dot"></span>
+        <div>
+          <div id="char-name" class="char-name"></div>
+          <div id="char-role" class="char-role"></div>
+        </div>
+      </div>
+      <button type="button" class="icon-close" id="btn-close-char" aria-label="關閉角色對話">✕</button>
+    </div>
+    <p id="char-greeting" class="char-greeting"></p>
+    <div id="char-sel-note" class="char-sel-note"></div>
+    <div id="char-actions" class="char-actions"></div>
+  </aside>
+
+  <!-- SRT 即時同步電影字幕 -->
+  <div id="subtitle-overlay" class="subtitle-overlay" aria-live="off">
+    <div id="subtitle-box" class="subtitle-box"></div>
+  </div>
+
+  <!-- 底部劇院放映控制面板 -->
+  <section class="player-bar" aria-label="說書影片播放控制列">
+    <div class="timeline-row">
+      <span id="time-label" class="time-label">00:00 / 09:00</span>
+      <div class="timeline-track-wrap">
+        <input type="range" id="seek-slider" min="0" max="1000" value="0" aria-label="影片時間軸" />
+        <div id="chapter-markers" class="chapter-markers" aria-label="十張投影片章節標記"></div>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="now-playing-info">
+        <span id="now-book-index" class="book-pill-index">第 1 場</span>
+        <span id="now-book-title" class="now-book-title">《人間失格》太宰治</span>
+        <span id="now-slide-badge" class="now-slide-badge">第 1 張投影片</span>
+      </div>
+
+      <div class="transport-btns">
+        <button type="button" class="ctrl-btn" id="btn-prev-book" title="上一本書">⏮</button>
+        <button type="button" class="ctrl-btn play-primary" id="btn-play">▶ 播放</button>
+        <button type="button" class="ctrl-btn" id="btn-next-book" title="下一本書">⏭</button>
+        <button type="button" class="ctrl-btn active" id="btn-subtitles" title="切換 SRT 同步字幕">CC 字幕</button>
+        <button type="button" class="ctrl-btn" id="btn-hd-pip" title="開啟投影片清晰子母畫面">🔍 放大圖卡</button>
+        <button type="button" class="ctrl-btn" id="btn-curtain" title="拉開或闔上 3D 天鵝絨布幕">🎭 布幕</button>
+        <button type="button" class="ctrl-btn" id="btn-lights" title="切換劇院場燈亮度模式">💡 場燈</button>
+        <select id="speed-select" class="speed-select" aria-label="播放速度">
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+        </select>
+        <button type="button" class="ctrl-btn active" id="btn-toggle-drawer" title="展開或收合學習抽屜">📖 導讀面板</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右側多功能導讀、逐字稿與 SEL 互動抽屜 -->
+  <aside id="study-drawer" class="study-drawer" aria-label="十書片單、逐字稿與 SEL 互動抽屜">
+    <div class="drawer-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="books" role="tab">🎬 片單</button>
+      <button type="button" class="tab-btn" data-tab="transcript" role="tab">📝 逐字稿</button>
+      <button type="button" class="tab-btn" data-tab="sel" role="tab">🌱 SEL 互動</button>
+      <button type="button" class="tab-btn" data-tab="passport" role="tab">🎟️ 學習單</button>
+      <button type="button" class="icon-close" id="btn-close-drawer" aria-label="收合面板">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 分頁 1：十書片單與 SEL 篩選 -->
+      <div id="pane-books" class="tab-pane">
+        <div id="sel-filter-chips" class="filter-chips" aria-label="依 SEL 五大核心素養篩選書籍"></div>
+        <div id="book-list" class="book-list"></div>
+      </div>
+
+      <!-- 分頁 2：10 張投影片逐字稿 & SRT 即時時間軸字幕 -->
+      <div id="pane-transcript" class="tab-pane" hidden>
+        <div class="transcript-toolbar">
+          <div class="sub-mode-toggle">
+            <button type="button" class="sub-mode-btn active" data-mode="slides">十張圖卡逐字稿</button>
+            <button type="button" class="sub-mode-btn" data-mode="srt">SRT 時間軸字幕</button>
+          </div>
+          <input type="search" id="transcript-search" class="search-input" placeholder="搜尋關鍵字跳轉…" aria-label="搜尋逐字稿或字幕" />
+        </div>
+        <p style="margin:0 0 10px; font-size:0.78rem; color:var(--text-muted);">
+          💡 點擊任一張投影片段落或字幕行，大銀幕影片將立即跳轉至該時間點播放！
+        </p>
+        <div id="transcript-content"></div>
+      </div>
+
+      <!-- 分頁 3：SEL 情境抉擇與內容理解小測驗 -->
+      <div id="pane-sel" class="tab-pane" hidden>
+        <div id="sel-dynamic-content"></div>
+      </div>
+
+      <!-- 分頁 4：十書集章護照與學習單匯出 -->
+      <div id="pane-passport" class="tab-pane" hidden>
+        <div class="sel-section-box">
+          <h3 class="sel-section-title">🎟️ 十書觀影集章票夾</h3>
+          <div id="stamp-summary" style="font-size:0.82rem; color:var(--sage-mint);"></div>
+          <div id="stamp-grid" class="stamp-grid"></div>
+        </div>
+
+        <div class="sel-section-box">
+          <h3 id="note-book-heading" class="sel-section-title">✍️ 個人反思與學習單</h3>
+          <p id="note-prompt-text" style="margin:0; font-size:0.85rem; line-height:1.55; color:var(--text-secondary);"></p>
+          <textarea id="reflection-input" class="reflection-textarea" placeholder="寫下觀影後的感受、與自己生活的連結，或想對書中角色說的話…（自動儲存在本機瀏覽器）"></textarea>
+          <div class="action-row">
+            <button type="button" class="primary-action-btn" id="btn-save-note">💾 儲存本書筆記</button>
+            <button type="button" class="secondary-action-btn" id="btn-export-sheet">📥 匯出十書學習紀錄單</button>
+          </div>
+        </div>
+
+        <div class="sel-section-box">
+          <h3 class="sel-section-title">👩‍🏫 教師課堂延伸活動建議</h3>
+          <ul id="teacher-guide-list" style="margin:0; padding-left:18px; font-size:0.84rem; line-height:1.6; color:var(--text-secondary);"></ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 彈窗 1：今日心情票根打卡 -->
+  <div id="mood-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mood-modal-title">
+      <div class="modal-header">
+        <h2 id="mood-modal-title" class="modal-title">🎟️ 今日觀影前・心情票根打卡</h2>
+        <button type="button" class="icon-close" data-close-modal="mood-modal" aria-label="關閉">✕</button>
+      </div>
+      <p style="margin:0 0 8px; font-size:0.9rem; color:var(--text-secondary); line-height:1.6;">
+        走進電影院前，先花三秒鐘覺察此刻內心的天氣。選擇最貼近你現在感受的狀態，心靈角落的「3D 情緒共鳴光球」將隨之亮起，並為你推薦最適合今天觀賞的說書電影：
+      </p>
+      <div id="mood-grid" class="mood-grid"></div>
+      <div id="mood-recommendation" class="feedback-banner" hidden></div>
+    </div>
+  </div>
+
+  <!-- 彈窗 2：解憂雜貨店牛奶箱郵筒 -->
+  <div id="mailbox-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mailbox-modal-title">
+      <div class="modal-header">
+        <h2 id="mailbox-modal-title" class="modal-title">📮 浪矢解憂郵筒與牛奶箱回信</h2>
+        <button type="button" class="icon-close" data-close-modal="mailbox-modal" aria-label="關閉">✕</button>
+      </div>
+      <p style="margin:0; font-size:0.88rem; color:var(--text-secondary); line-height:1.6;">
+        靈感來自《解憂雜貨店》：「把煩惱寫下來，也許就能看見新的方向。」寫下你最近在校園、人際或未來選擇上的小煩惱，投進鐵捲門縫隙，牛奶箱會立刻給你一封溫暖回應（僅儲存於你的裝置本機）：
+      </p>
+      <textarea id="worry-input" class="reflection-textarea" placeholder="親愛的書影院守門人，最近我心裡有點迷惘的是…"></textarea>
+      <div class="action-row">
+        <button type="button" class="primary-action-btn" id="btn-submit-worry">✉️ 投進鐵捲門郵筒</button>
+      </div>
+      <div id="worry-letters-list"></div>
+    </div>
+  </div>
+
+  <!-- 彈窗 3：教師課堂討論投影卡與計時器 -->
+  <div id="teacher-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="teacher-book-title">
+      <div class="modal-header">
+        <h2 id="teacher-book-title" class="modal-title">👩‍🏫 課堂討論引導卡</h2>
+        <button type="button" class="icon-close" data-close-modal="teacher-modal" aria-label="關閉">✕</button>
+      </div>
+      <div id="teacher-spotlight-body"></div>
+      <div class="sel-section-box" style="text-align:center; margin-bottom:0;">
+        <div style="font-size:0.84rem; color:var(--text-secondary);">⏱️ 小組交流計時器（時間到自動響起 Tone.js 溫柔頌缽鐘聲）</div>
+        <div id="timer-display" class="timer-display">03:00</div>
+        <div class="action-row" style="justify-content:center;">
+          <button type="button" class="secondary-action-btn" data-timer-sec="120">2 分鐘思考</button>
+          <button type="button" class="primary-action-btn" data-timer-sec="180">3 分鐘小組討論</button>
+          <button type="button" class="secondary-action-btn" data-timer-sec="300">5 分鐘發表準備</button>
+          <button type="button" class="secondary-action-btn" id="btn-stop-timer">暫停</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 4：操作與場景互動指南 -->
+  <div id="help-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+      <div class="modal-header">
+        <h2 id="help-modal-title" class="modal-title">✨ 暖光書影院・3D 互動與教學指南</h2>
+        <button type="button" class="icon-close" data-close-modal="help-modal" aria-label="關閉">✕</button>
+      </div>
+      <div style="font-size:0.88rem; line-height:1.7; color:var(--text-secondary);">
+        <p><strong style="color:var(--gold-soft);">🖱️ 桌面版鏡頭操作：</strong>左鍵拖曳旋轉視角、滑鼠滾輪縮放遠近、右鍵拖曳平移；隨時可按上方「<strong>🌐 回到全景</strong>」重返全景鳥瞰。</p>
+        <p><strong style="color:var(--gold-soft);">📱 手機與平板操作：</strong>單指滑動旋轉視角、雙指張合縮放與平移；輕點場景人物與物件即可互動。</p>
+        <p><strong style="color:var(--gold-soft);">🎪 場景中可互動與運轉的擬真內容：</strong></p>
+        <ul style="padding-left:20px; margin:6px 0 12px;">
+          <li><strong>曲面大銀幕與電動紅幕：</strong>播放 10 本書 MP4 說書影片，銀幕光線會即時渲染影廳色彩，布幕可開闔。</li>
+          <li><strong>7 位可互動角色：</strong>點擊林老師、小澄、阿哲、雨晴、子軒、溫爺爺及散步中的橘貓「貍奴」，角色會揮手/跳躍並開啟 SEL 共鳴對話！</li>
+          <li><strong>運轉中物件：</strong>35mm 雙膠捲放映機與光束、啵啵跳動的黃金爆米花機、旋轉黑膠留聲機（Tone.js 環境樂）、十書旋轉書塔、十幅發光海報牆、解憂郵筒、SEL 情緒陀螺光球與飄落銀杏葉。</li>
+        </ul>
+        <p><strong style="color:var(--gold-soft);">📚 課堂教學秘訣：</strong>進度條上的 10 個圓點對應每本書的【第 1～10 張投影片】，搭配右側逐字稿搜尋、SEL 校園情境抉擇、3 題理解測驗與學習單匯出，一節課（50 分鐘）即可完成沉浸觀影與深度討論！</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 頂部輕量通知 Toast -->
+  <div id="toast-msg" class="toast-msg" hidden role="status" aria-live="polite"></div>
+
+  <!-- 載入資料模組、音效與主程式 -->
+  <script src="./js/books-archive.js"></script>
+  <script src="./js/books-data.js"></script>
+  <script src="./js/srt-parser.js"></script>
+  <script src="./js/audio-engine.js"></script>
+  <script type="module" src="./js/app.js"></script>
+
+  <!-- 註冊 PWA Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service Worker registration skipped:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Normalize text line endings
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.webmanifest text eol=lf
+*.md text eol=lf
+*.srt text
+*.txt text
+
+# Treat MP4 and PNG as binary (compatible with standard Git push since each MP4 is < 51MB, or optional Git LFS)
+*.mp4 binary
+*.png binary
